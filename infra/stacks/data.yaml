@@ -1,0 +1,168 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Data stack for the AWS 3-Tier Web Application.
+  Creates the S3 images bucket, Cognito User Pool, RDS SQL Server SE instance,
+  and Secrets Manager secret for RDS credentials.
+
+Parameters:
+  AppName:
+    Type: String
+    Default: aws3tier
+    Description: Application name prefix used for resource naming.
+
+  Environment:
+    Type: String
+    Default: dev
+    Description: Deployment environment (e.g. dev, staging, prod).
+
+  PrivateDataSubnetAZ1Id:
+    Type: AWS::EC2::Subnet::Id
+    Description: Private data subnet ID in AZ1 (imported from network stack).
+
+  PrivateDataSubnetAZ2Id:
+    Type: AWS::EC2::Subnet::Id
+    Description: Private data subnet ID in AZ2 (imported from network stack).
+
+  RdsSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Security group ID for RDS SQL Server (imported from security stack).
+
+Resources:
+
+  # ── S3 Images Bucket ─────────────────────────────────────────────────────────
+  # Stores portrait images. All public access is blocked and objects are
+  # encrypted at rest using SSE-S3 (AES-256).
+  ImagesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AppName}-${Environment}-images"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-images"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── Cognito User Pool ─────────────────────────────────────────────────────────
+  # Handles visitor authentication. Email is the username attribute.
+  # Email verification is required (auto-verified). Password policy enforces
+  # minimum 8 characters with uppercase, lowercase, numbers, and symbols.
+  CognitoUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AppName}-${Environment}-user-pool"
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      EmailVerificationMessage: "Your verification code is {####}"
+      EmailVerificationSubject: "Verify your email address"
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
+        EmailMessage: "Your verification code is {####}"
+        EmailSubject: "Verify your email address"
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+
+  # ── Cognito User Pool Client ──────────────────────────────────────────────────
+  # SPA client — no client secret (public client). Supports password auth,
+  # SRP auth, and refresh token flows required by the React frontend.
+  CognitoUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "${AppName}-${Environment}-spa-client"
+      UserPoolId: !Ref CognitoUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_SRP_AUTH
+      PreventUserExistenceErrors: ENABLED
+
+  # ── Secrets Manager Secret — RDS Credentials ─────────────────────────────────
+  # Stores the RDS master username and password as a JSON object.
+  # The secret ARN is exported and consumed by the security stack (ECS task role)
+  # and the application layer (Secrets Manager SDK call at startup).
+  RdsSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "${AppName}-${Environment}-rds-credentials"
+      Description: !Sub "RDS SQL Server master credentials for ${AppName}-${Environment}"
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "admin"}'
+        GenerateStringKey: "password"
+        PasswordLength: 32
+        ExcludeCharacters: '"@/\'
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-rds-credentials"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── RDS DB Subnet Group ───────────────────────────────────────────────────────
+  # Places the RDS instance in the private data subnets across both AZs,
+  # enabling Multi-AZ failover.
+  RdsSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupName: !Sub "${AppName}-${Environment}-data-subnet-group"
+      DBSubnetGroupDescription: "Private data subnets for RDS"
+      SubnetIds:
+        - !Ref PrivateDataSubnetAZ1Id
+        - !Ref PrivateDataSubnetAZ2Id
+
+  # ── RDS SQL Server SE Instance ────────────────────────────────────────────────
+  # Deployed separately after S3/Cognito are confirmed working.
+  # See infra/stacks/rds.yaml for the RDS instance definition.
+
+Outputs:
+
+  ImagesBucketName:
+    Description: Name of the S3 images bucket
+    Value: !Ref ImagesBucket
+    Export:
+      Name: !Sub "${AppName}-${Environment}-ImagesBucketName"
+
+  ImagesBucketArn:
+    Description: ARN of the S3 images bucket
+    Value: !GetAtt ImagesBucket.Arn
+    Export:
+      Name: !Sub "${AppName}-${Environment}-ImagesBucketArn"
+
+  CognitoUserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref CognitoUserPool
+    Export:
+      Name: !Sub "${AppName}-${Environment}-CognitoUserPoolId"
+
+  CognitoAppClientId:
+    Description: Cognito User Pool App Client ID (SPA client)
+    Value: !Ref CognitoUserPoolClient
+    Export:
+      Name: !Sub "${AppName}-${Environment}-CognitoAppClientId"
+
+  RdsSecretArn:
+    Description: ARN of the Secrets Manager secret holding RDS credentials
+    Value: !Ref RdsSecret
+    Export:
+      Name: !Sub "${AppName}-${Environment}-RdsSecretArn"

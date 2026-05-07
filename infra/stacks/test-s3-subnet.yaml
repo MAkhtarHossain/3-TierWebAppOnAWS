@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Test S3 bucket with subnet parameters
+
+Parameters:
+  AppName:
+    Type: String
+    Default: aws3tier
+  Environment:
+    Type: String
+    Default: dev
+  PrivateDataSubnetAZ1Id:
+    Type: AWS::EC2::Subnet::Id
+  PrivateDataSubnetAZ2Id:
+    Type: AWS::EC2::Subnet::Id
+  RdsSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+
+Resources:
+  ImagesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AppName}-${Environment}-images-test2"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  RdsSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupName: !Sub "${AppName}-${Environment}-data-subnet-group-test"
+      DBSubnetGroupDescription: Test subnet group
+      SubnetIds:
+        - !Ref PrivateDataSubnetAZ1Id
+        - !Ref PrivateDataSubnetAZ2Id

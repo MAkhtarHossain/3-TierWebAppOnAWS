@@ -1,0 +1,232 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Security stack for the AWS 3-Tier Web Application.
+  Creates security groups for ALB, ECS, and RDS, plus IAM roles for ECS tasks.
+
+Parameters:
+  AppName:
+    Type: String
+    Default: aws3tier
+    Description: Application name prefix used for resource naming.
+
+  Environment:
+    Type: String
+    Default: dev
+    Description: Deployment environment (e.g. dev, staging, prod).
+
+  ImagesBucketArn:
+    Type: String
+    Description: ARN of the S3 images bucket (e.g. arn:aws:s3:::my-bucket).
+
+  RdsSecretArn:
+    Type: String
+    Description: ARN of the Secrets Manager secret holding RDS credentials.
+
+Resources:
+
+  # ── Security Group: ALB ──────────────────────────────────────────────────────
+  # Accepts inbound HTTP on port 80 from the internet.
+  # Sends traffic to ECS tasks on port 8080.
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${AppName}-${Environment}-sg-alb"
+      GroupDescription: Security group for the Application Load Balancer
+      VpcId: !ImportValue
+        Fn::Sub: "${AppName}-${Environment}-VpcId"
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: Allow inbound HTTP from the internet
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-sg-alb"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── Security Group: ECS ──────────────────────────────────────────────────────
+  # Accepts inbound on port 8080 from the ALB security group.
+  # Allows outbound to RDS on port 1433 and to the internet on port 443 (AWS APIs).
+  EcsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${AppName}-${Environment}-sg-ecs"
+      GroupDescription: Security group for ECS Fargate tasks
+      VpcId: !ImportValue
+        Fn::Sub: "${AppName}-${Environment}-VpcId"
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          SourceSecurityGroupId: !Ref AlbSecurityGroup
+          Description: Allow inbound from ALB on port 8080
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-sg-ecs"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── Security Group: RDS ──────────────────────────────────────────────────────
+  # Accepts inbound MySQL traffic on port 3306 from ECS tasks only.
+  RdsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${AppName}-${Environment}-sg-rds"
+      GroupDescription: Security group for RDS MySQL
+      VpcId: !ImportValue
+        Fn::Sub: "${AppName}-${Environment}-VpcId"
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !Ref EcsSecurityGroup
+          Description: Allow inbound MySQL traffic from ECS tasks
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-sg-rds"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── Egress: ALB → ECS (port 8080) ───────────────────────────────────────────
+  # Defined separately to avoid circular dependency between AlbSecurityGroup
+  # and EcsSecurityGroup.
+  AlbToEcsEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref AlbSecurityGroup
+      IpProtocol: tcp
+      FromPort: 8080
+      ToPort: 8080
+      DestinationSecurityGroupId: !Ref EcsSecurityGroup
+      Description: Allow outbound from ALB to ECS on port 8080
+
+  # ── Egress: ECS → RDS (port 1433) ───────────────────────────────────────────
+  EcsToRdsEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref EcsSecurityGroup
+      IpProtocol: tcp
+      FromPort: 3306
+      ToPort: 3306
+      DestinationSecurityGroupId: !Ref RdsSecurityGroup
+      Description: Allow outbound from ECS to RDS MySQL on port 3306
+
+  # ── Egress: ECS → internet (port 443, for AWS API calls) ────────────────────
+  EcsToInternetEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref EcsSecurityGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      CidrIp: 0.0.0.0/0
+      Description: Allow outbound HTTPS from ECS for AWS API calls (S3, Rekognition, Secrets Manager, etc.)
+
+  # ── IAM Role: ECS Task Role ──────────────────────────────────────────────────
+  # Grants the running application code permissions to call AWS services.
+  EcsTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AppName}-${Environment}-ecs-task-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub "${AppName}-${Environment}-ecs-task-policy"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # S3 permissions for portrait image management
+              - Sid: S3ImageAccess
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:DeleteObject
+                Resource: !Sub "${ImagesBucketArn}/*"
+              # Rekognition permission for portrait face detection
+              - Sid: RekognitionDetectFaces
+                Effect: Allow
+                Action:
+                  - rekognition:DetectFaces
+                Resource: "*"
+              # Secrets Manager permission to retrieve RDS credentials
+              - Sid: SecretsManagerRdsAccess
+                Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                Resource: !Ref RdsSecretArn
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-ecs-task-role"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── IAM Role: ECS Task Execution Role ───────────────────────────────────────
+  # Used by the ECS agent to pull container images and publish logs to CloudWatch.
+  EcsTaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AppName}-${Environment}-ecs-task-execution-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Policies:
+        - PolicyName: !Sub "${AppName}-${Environment}-ecs-execution-secrets-policy"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: SecretsManagerAccess
+                Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                Resource: !Ref RdsSecretArn
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-ecs-task-execution-role"
+        - Key: Environment
+          Value: !Ref Environment
+
+Outputs:
+
+  AlbSecurityGroupId:
+    Description: Security Group ID for the Application Load Balancer
+    Value: !Ref AlbSecurityGroup
+    Export:
+      Name: !Sub "${AppName}-${Environment}-AlbSecurityGroupId"
+
+  EcsSecurityGroupId:
+    Description: Security Group ID for ECS Fargate tasks
+    Value: !Ref EcsSecurityGroup
+    Export:
+      Name: !Sub "${AppName}-${Environment}-EcsSecurityGroupId"
+
+  RdsSecurityGroupId:
+    Description: Security Group ID for RDS SQL Server
+    Value: !Ref RdsSecurityGroup
+    Export:
+      Name: !Sub "${AppName}-${Environment}-RdsSecurityGroupId"
+
+  EcsTaskRoleArn:
+    Description: ARN of the ECS Task IAM Role (application permissions)
+    Value: !GetAtt EcsTaskRole.Arn
+    Export:
+      Name: !Sub "${AppName}-${Environment}-EcsTaskRoleArn"
+
+  EcsTaskExecutionRoleArn:
+    Description: ARN of the ECS Task Execution IAM Role (ECS agent permissions)
+    Value: !GetAtt EcsTaskExecutionRole.Arn
+    Export:
+      Name: !Sub "${AppName}-${Environment}-EcsTaskExecutionRoleArn"

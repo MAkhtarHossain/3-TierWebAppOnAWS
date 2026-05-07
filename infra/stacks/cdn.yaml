@@ -1,0 +1,214 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  CDN stack for the AWS 3-Tier Web Application.
+  Creates the S3 SPA bucket (private), CloudFront Origin Access Control (OAC),
+  CloudFront distribution, and the bucket policy granting OAC read access.
+
+Parameters:
+  AppName:
+    Type: String
+    Default: aws3tier
+    Description: Application name prefix used for resource naming.
+
+  Environment:
+    Type: String
+    Default: dev
+    Description: Deployment environment (e.g. dev, staging, prod).
+
+Resources:
+
+  # ── S3 SPA Bucket ─────────────────────────────────────────────────────────────
+  # Stores the compiled React SPA build artifacts (index.html, assets/*).
+  # Static website hosting is intentionally disabled — CloudFront serves the
+  # content directly via OAC, so the S3 REST endpoint is used, not the website
+  # endpoint. All public access is blocked; only CloudFront can read objects.
+  SpaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AppName}-${Environment}-spa"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-spa"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── CloudFront Origin Access Control ─────────────────────────────────────────
+  # OAC replaces the legacy Origin Access Identity (OAI). It signs requests
+  # from CloudFront to S3 using SigV4, allowing the bucket policy to restrict
+  # access to this specific CloudFront distribution only.
+  SpaOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AppName}-${Environment}-spa-oac"
+        Description: !Sub "OAC for ${AppName}-${Environment} SPA S3 bucket"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # ── CloudFront Distribution ───────────────────────────────────────────────────
+  # Serves the React SPA globally via CloudFront edge locations.
+  #
+  # Key configuration decisions:
+  #   - Default root object: index.html — serves the SPA entry point at "/"
+  #   - Custom error response: 404 → /index.html with HTTP 200 — enables
+  #     React Router client-side routing (deep links return the SPA shell)
+  #   - ViewerProtocolPolicy: redirect-to-https — enforces HTTPS for all viewers
+  #   - Default cache behaviour uses Managed-CachingOptimized for static assets
+  #   - index.html is served with CachingDisabled so deploys are reflected
+  #     immediately without requiring a CloudFront invalidation
+  #   - PriceClass_100 limits edge locations to US, Canada, and Europe to
+  #     reduce cost while covering the primary user base
+  CloudFrontDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: !Sub "${AppName}-${Environment} SPA distribution"
+        Enabled: true
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100
+        HttpVersion: http2
+
+        # ── Origins ────────────────────────────────────────────────────────────
+        Origins:
+          - Id: SpaBucketOrigin
+            DomainName: !GetAtt SpaBucket.RegionalDomainName
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+            OriginAccessControlId: !Ref SpaOriginAccessControl
+          - Id: AlbOrigin
+            DomainName: aws3tier-dev-alb-157542986.us-east-1.elb.amazonaws.com
+            CustomOriginConfig:
+              HTTPPort: 80
+              OriginProtocolPolicy: http-only
+
+        # ── Default Cache Behaviour (static assets) ────────────────────────────
+        # Applies to all paths except index.html (handled by CacheBehaviors).
+        # Uses the AWS-managed CachingOptimized policy which caches based on
+        # the Cache-Control / Expires headers sent by S3.
+        DefaultCacheBehavior:
+          TargetOriginId: SpaBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          # AWS Managed-CachingOptimized policy ID
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          AllowedMethods:
+            - GET
+            - HEAD
+          CachedMethods:
+            - GET
+            - HEAD
+          Compress: true
+
+        # ── Path-Specific Cache Behaviours ─────────────────────────────────────
+        CacheBehaviors:
+          # API calls — forwarded to ALB, not cached
+          - PathPattern: /api/*
+            TargetOriginId: AlbOrigin
+            ViewerProtocolPolicy: https-only
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+              - PUT
+              - POST
+              - PATCH
+              - DELETE
+            CachedMethods:
+              - GET
+              - HEAD
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            Compress: false
+          # health check
+          - PathPattern: /health
+            TargetOriginId: AlbOrigin
+            ViewerProtocolPolicy: https-only
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            AllowedMethods:
+              - GET
+              - HEAD
+            CachedMethods:
+              - GET
+              - HEAD
+            Compress: false
+          # index.html — no cache
+          - PathPattern: /index.html
+            TargetOriginId: SpaBucketOrigin
+            ViewerProtocolPolicy: redirect-to-https
+            # AWS Managed-CachingDisabled policy ID
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            AllowedMethods:
+              - GET
+              - HEAD
+            CachedMethods:
+              - GET
+              - HEAD
+            Compress: true
+
+        # ── Custom Error Responses ─────────────────────────────────────────────
+        # When S3 returns a 404 (object not found), CloudFront rewrites the
+        # response to serve /index.html with HTTP 200. This allows React Router
+        # to handle the route client-side without the browser seeing a 404.
+        CustomErrorResponses:
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-cdn"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── S3 Bucket Policy ──────────────────────────────────────────────────────────
+  # Grants CloudFront OAC permission to call s3:GetObject on all objects in the
+  # SPA bucket. The condition restricts access to this specific CloudFront
+  # distribution, preventing other distributions from reading the bucket.
+  SpaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SpaBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontOACReadAccess
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${SpaBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}"
+
+Outputs:
+
+  CloudFrontDomainName:
+    Description: Domain name of the CloudFront distribution (e.g. d1234abcd.cloudfront.net)
+    Value: !GetAtt CloudFrontDistribution.DomainName
+    Export:
+      Name: !Sub "${AppName}-${Environment}-CloudFrontDomainName"
+
+  CloudFrontDistributionId:
+    Description: ID of the CloudFront distribution (used for cache invalidations)
+    Value: !Ref CloudFrontDistribution
+    Export:
+      Name: !Sub "${AppName}-${Environment}-CloudFrontDistributionId"
+
+  SpaBucketName:
+    Description: Name of the S3 SPA bucket
+    Value: !Ref SpaBucket
+    Export:
+      Name: !Sub "${AppName}-${Environment}-SpaBucketName"
+
+  SpaBucketArn:
+    Description: ARN of the S3 SPA bucket
+    Value: !GetAtt SpaBucket.Arn
+    Export:
+      Name: !Sub "${AppName}-${Environment}-SpaBucketArn"

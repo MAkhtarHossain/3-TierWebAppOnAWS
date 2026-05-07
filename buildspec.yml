@@ -1,0 +1,33 @@
+version: 0.2
+
+env:
+  variables:
+    AWS_DEFAULT_REGION: us-east-1
+    ECR_REPO_URI: 052644581771.dkr.ecr.us-east-1.amazonaws.com/aws3tier-dev-api
+    IMAGE_TAG: latest
+
+phases:
+  pre_build:
+    commands:
+      - echo Logging in to Amazon ECR Public to avoid Docker Hub rate limits
+      - aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws
+      - echo Logging in to Amazon ECR Private
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_REPO_URI
+
+  build:
+    commands:
+      - echo Building Docker image...
+      - cd backend
+      - docker build -t $ECR_REPO_URI:$IMAGE_TAG .
+      - echo Build completed
+
+  post_build:
+    commands:
+      - echo Pushing image to ECR...
+      - docker push $ECR_REPO_URI:$IMAGE_TAG
+      - echo Push completed
+      - echo IMAGE_URI=$ECR_REPO_URI:$IMAGE_TAG
+
+artifacts:
+  files:
+    - '**/*'

@@ -1,0 +1,56 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  RDS MySQL instance for the AWS 3-Tier Web Application.
+
+Parameters:
+  AppName:
+    Type: String
+    Default: aws3tier
+  Environment:
+    Type: String
+    Default: dev
+
+Resources:
+
+  RdsSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupName: !Sub "${AppName}-${Environment}-rds-subnet-group"
+      DBSubnetGroupDescription: "Private data subnets for RDS MySQL"
+      SubnetIds:
+        - !ImportValue
+          Fn::Sub: "${AppName}-${Environment}-PrivateDataSubnetAZ1Id"
+        - !ImportValue
+          Fn::Sub: "${AppName}-${Environment}-PrivateDataSubnetAZ2Id"
+
+  RdsInstance:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: !Sub "${AppName}-${Environment}-mysql"
+      Engine: mysql
+      EngineVersion: "8.0"
+      DBInstanceClass: db.t3.micro
+      MultiAZ: false
+      AllocatedStorage: "20"
+      StorageType: gp2
+      StorageEncrypted: true
+      DBName: contacts
+      MasterUsername: !Sub "{{resolve:secretsmanager:${AppName}-${Environment}-rds-credentials:SecretString:username}}"
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${AppName}-${Environment}-rds-credentials:SecretString:password}}"
+      DBSubnetGroupName: !Ref RdsSubnetGroup
+      VPCSecurityGroups:
+        - !ImportValue
+          Fn::Sub: "${AppName}-${Environment}-RdsSecurityGroupId"
+      PubliclyAccessible: false
+      AutoMinorVersionUpgrade: true
+      BackupRetentionPeriod: 7
+      Port: 3306
+
+Outputs:
+  RdsEndpoint:
+    Description: RDS MySQL endpoint address
+    Value: !GetAtt RdsInstance.Endpoint.Address
+    Export:
+      Name: !Sub "${AppName}-${Environment}-RdsEndpoint"

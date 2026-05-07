@@ -1,0 +1,222 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Application stack for the AWS 3-Tier Web Application.
+  Creates ECS Cluster, Task Definition, Fargate Service, Application Load Balancer,
+  and CloudWatch Log Group for the Node.js API container.
+
+Parameters:
+  AppName:
+    Type: String
+    Default: aws3tier
+    Description: Application name prefix used for resource naming.
+
+  Environment:
+    Type: String
+    Default: dev
+    Description: Deployment environment (e.g. dev, staging, prod).
+
+  EcrImageUri:
+    Type: String
+    Description: >
+      Full ECR image URI for the API container
+      (e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com/aws3tier-api:latest).
+
+Resources:
+
+  # ── CloudWatch Log Group ─────────────────────────────────────────────────────
+  # Receives stdout/stderr from ECS Fargate tasks via the awslogs driver.
+  # Logs are retained for 30 days to balance observability and cost.
+  EcsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/ecs/${AppName}-${Environment}-api"
+      RetentionInDays: 30
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-ecs-logs"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── ECS Cluster ──────────────────────────────────────────────────────────────
+  EcsCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub "${AppName}-${Environment}-cluster"
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-cluster"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── ECS Task Definition ──────────────────────────────────────────────────────
+  # Fargate task running the Node.js API container on port 8080.
+  # Credentials for RDS are injected at runtime from Secrets Manager so that
+  # the plaintext password never appears in environment variables.
+  EcsTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub "${AppName}-${Environment}-api"
+      NetworkMode: awsvpc
+      RequiresCompatibilities:
+        - FARGATE
+      Cpu: "512"
+      Memory: "1024"
+      TaskRoleArn: !ImportValue
+        Fn::Sub: "${AppName}-${Environment}-EcsTaskRoleArn"
+      ExecutionRoleArn: !ImportValue
+        Fn::Sub: "${AppName}-${Environment}-EcsTaskExecutionRoleArn"
+      ContainerDefinitions:
+        - Name: api
+          Image: !Ref EcrImageUri
+          PortMappings:
+            - ContainerPort: 8080
+              Protocol: tcp
+          Environment:
+            - Name: PORT
+              Value: "8080"
+            - Name: NODE_ENV
+              Value: production
+            - Name: AWS_REGION
+              Value: us-east-1
+            - Name: RDS_ENDPOINT
+              Value: aws3tier-dev-mysql.cezyykq6mku0.us-east-1.rds.amazonaws.com
+            - Name: IMAGES_BUCKET_NAME
+              Value: aws3tier-dev-images
+            - Name: COGNITO_USER_POOL_ID
+              Value: us-east-1_stDTgvKmF
+          Secrets:
+            - Name: RDS_SECRET
+              ValueFrom: !ImportValue
+                Fn::Sub: "${AppName}-${Environment}-RdsSecretArn"
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref EcsLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: api
+          Essential: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-api"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── ALB Target Group ─────────────────────────────────────────────────────────
+  # Routes HTTP traffic to ECS tasks on port 8080.
+  # Health checks hit /health every 30 seconds; 2 consecutive successes mark
+  # a target healthy, 3 failures mark it unhealthy.
+  AlbTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub "${AppName}-${Environment}-tg"
+      Protocol: HTTP
+      Port: 8080
+      TargetType: ip
+      VpcId: !ImportValue
+        Fn::Sub: "${AppName}-${Environment}-VpcId"
+      HealthCheckProtocol: HTTP
+      HealthCheckPath: /health
+      HealthCheckIntervalSeconds: 30
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-tg"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── Application Load Balancer ─────────────────────────────────────────────────
+  # Internet-facing ALB in the public subnets. Accepts HTTP on port 80 and
+  # forwards to the ECS target group on port 8080. HTTPS/ACM is out of scope.
+  ApplicationLoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: !Sub "${AppName}-${Environment}-alb"
+      Scheme: internet-facing
+      Type: application
+      Subnets:
+        - !ImportValue
+          Fn::Sub: "${AppName}-${Environment}-PublicSubnetAZ1Id"
+        - !ImportValue
+          Fn::Sub: "${AppName}-${Environment}-PublicSubnetAZ2Id"
+      SecurityGroups:
+        - !ImportValue
+          Fn::Sub: "${AppName}-${Environment}-AlbSecurityGroupId"
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-alb"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── ALB HTTP Listener (port 80) ───────────────────────────────────────────────
+  # Forwards all HTTP traffic to the ECS target group.
+  AlbHttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref ApplicationLoadBalancer
+      Protocol: HTTP
+      Port: 80
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref AlbTargetGroup
+
+  # ── ECS Fargate Service ───────────────────────────────────────────────────────
+  # Maintains 2 running tasks in the private app subnets across both AZs.
+  # Tasks are not assigned public IPs; outbound internet access is via NAT GW.
+  # The service registers tasks with the ALB target group automatically.
+  EcsFargateService:
+    Type: AWS::ECS::Service
+    DependsOn: AlbHttpListener
+    Properties:
+      ServiceName: !Sub "${AppName}-${Environment}-api-service"
+      Cluster: !Ref EcsCluster
+      TaskDefinition: !Ref EcsTaskDefinition
+      LaunchType: FARGATE
+      DesiredCount: 2
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets:
+            - !ImportValue
+              Fn::Sub: "${AppName}-${Environment}-PrivateAppSubnetAZ1Id"
+            - !ImportValue
+              Fn::Sub: "${AppName}-${Environment}-PrivateAppSubnetAZ2Id"
+          SecurityGroups:
+            - !ImportValue
+              Fn::Sub: "${AppName}-${Environment}-EcsSecurityGroupId"
+          AssignPublicIp: DISABLED
+      LoadBalancers:
+        - ContainerName: api
+          ContainerPort: 8080
+          TargetGroupArn: !Ref AlbTargetGroup
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-api-service"
+        - Key: Environment
+          Value: !Ref Environment
+
+Outputs:
+
+  AlbDnsName:
+    Description: DNS name of the Application Load Balancer
+    Value: !GetAtt ApplicationLoadBalancer.DNSName
+    Export:
+      Name: !Sub "${AppName}-${Environment}-AlbDnsName"
+
+  EcsClusterName:
+    Description: Name of the ECS cluster
+    Value: !Ref EcsCluster
+    Export:
+      Name: !Sub "${AppName}-${Environment}-EcsClusterName"
+
+  EcsFargateServiceName:
+    Description: Name of the ECS Fargate service
+    Value: !GetAtt EcsFargateService.Name
+    Export:
+      Name: !Sub "${AppName}-${Environment}-EcsFargateServiceName"
+
+  EcsLogGroupName:
+    Description: Name of the CloudWatch Log Group for ECS task logs
+    Value: !Ref EcsLogGroup
+    Export:
+      Name: !Sub "${AppName}-${Environment}-EcsLogGroupName"

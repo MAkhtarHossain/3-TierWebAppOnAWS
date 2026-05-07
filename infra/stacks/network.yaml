@@ -1,0 +1,304 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Network stack for the AWS 3-Tier Web Application.
+  Creates VPC, Internet Gateway, public/private subnets across 2 AZs,
+  NAT Gateway, and route tables.
+
+Parameters:
+  AppName:
+    Type: String
+    Default: aws3tier
+    Description: Application name prefix used for resource naming.
+
+  Environment:
+    Type: String
+    Default: dev
+    Description: Deployment environment (e.g. dev, staging, prod).
+
+Resources:
+
+  # ── VPC ──────────────────────────────────────────────────────────────────────
+  VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-vpc"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── Internet Gateway ─────────────────────────────────────────────────────────
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-igw"
+        - Key: Environment
+          Value: !Ref Environment
+
+  VPCGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref VPC
+      InternetGatewayId: !Ref InternetGateway
+
+  # ── Public Subnets ───────────────────────────────────────────────────────────
+  PublicSubnetAZ1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-public-az1"
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Tier
+          Value: public
+
+  PublicSubnetAZ2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-public-az2"
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Tier
+          Value: public
+
+  # ── Private App Subnets ──────────────────────────────────────────────────────
+  PrivateAppSubnetAZ1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.11.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-private-app-az1"
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Tier
+          Value: private-app
+
+  PrivateAppSubnetAZ2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.12.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-private-app-az2"
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Tier
+          Value: private-app
+
+  # ── Private Data Subnets ─────────────────────────────────────────────────────
+  PrivateDataSubnetAZ1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.21.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-private-data-az1"
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Tier
+          Value: private-data
+
+  PrivateDataSubnetAZ2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.22.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-private-data-az2"
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Tier
+          Value: private-data
+
+  # ── NAT Gateway (in Public Subnet AZ1) ──────────────────────────────────────
+  NatGatewayEIP:
+    Type: AWS::EC2::EIP
+    DependsOn: VPCGatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-nat-eip"
+        - Key: Environment
+          Value: !Ref Environment
+
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt NatGatewayEIP.AllocationId
+      SubnetId: !Ref PublicSubnetAZ1
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-nat-gw"
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ── Public Route Table ───────────────────────────────────────────────────────
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-public-rt"
+        - Key: Environment
+          Value: !Ref Environment
+
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: VPCGatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicSubnetAZ1RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetAZ1
+      RouteTableId: !Ref PublicRouteTable
+
+  PublicSubnetAZ2RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetAZ2
+      RouteTableId: !Ref PublicRouteTable
+
+  # ── Private App Route Table ──────────────────────────────────────────────────
+  PrivateAppRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-private-app-rt"
+        - Key: Environment
+          Value: !Ref Environment
+
+  PrivateAppDefaultRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateAppRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+
+  PrivateAppSubnetAZ1RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateAppSubnetAZ1
+      RouteTableId: !Ref PrivateAppRouteTable
+
+  PrivateAppSubnetAZ2RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateAppSubnetAZ2
+      RouteTableId: !Ref PrivateAppRouteTable
+
+  # ── Private Data Route Table ─────────────────────────────────────────────────
+  PrivateDataRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-private-data-rt"
+        - Key: Environment
+          Value: !Ref Environment
+
+  PrivateDataDefaultRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateDataRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+
+  PrivateDataSubnetAZ1RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateDataSubnetAZ1
+      RouteTableId: !Ref PrivateDataRouteTable
+
+  PrivateDataSubnetAZ2RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateDataSubnetAZ2
+      RouteTableId: !Ref PrivateDataRouteTable
+
+Outputs:
+
+  VpcId:
+    Description: VPC ID
+    Value: !Ref VPC
+    Export:
+      Name: !Sub "${AppName}-${Environment}-VpcId"
+
+  PublicSubnetAZ1Id:
+    Description: Public Subnet AZ1 ID
+    Value: !Ref PublicSubnetAZ1
+    Export:
+      Name: !Sub "${AppName}-${Environment}-PublicSubnetAZ1Id"
+
+  PublicSubnetAZ2Id:
+    Description: Public Subnet AZ2 ID
+    Value: !Ref PublicSubnetAZ2
+    Export:
+      Name: !Sub "${AppName}-${Environment}-PublicSubnetAZ2Id"
+
+  PrivateAppSubnetAZ1Id:
+    Description: Private App Subnet AZ1 ID
+    Value: !Ref PrivateAppSubnetAZ1
+    Export:
+      Name: !Sub "${AppName}-${Environment}-PrivateAppSubnetAZ1Id"
+
+  PrivateAppSubnetAZ2Id:
+    Description: Private App Subnet AZ2 ID
+    Value: !Ref PrivateAppSubnetAZ2
+    Export:
+      Name: !Sub "${AppName}-${Environment}-PrivateAppSubnetAZ2Id"
+
+  PrivateDataSubnetAZ1Id:
+    Description: Private Data Subnet AZ1 ID
+    Value: !Ref PrivateDataSubnetAZ1
+    Export:
+      Name: !Sub "${AppName}-${Environment}-PrivateDataSubnetAZ1Id"
+
+  PrivateDataSubnetAZ2Id:
+    Description: Private Data Subnet AZ2 ID
+    Value: !Ref PrivateDataSubnetAZ2
+    Export:
+      Name: !Sub "${AppName}-${Environment}-PrivateDataSubnetAZ2Id"
+
+  NatGatewayId:
+    Description: NAT Gateway ID
+    Value: !Ref NatGateway
+    Export:
+      Name: !Sub "${AppName}-${Environment}-NatGatewayId"

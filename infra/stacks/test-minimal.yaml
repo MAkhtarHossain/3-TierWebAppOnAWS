@@ -1,0 +1,20 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Minimal test stack
+
+Parameters:
+  AppName:
+    Type: String
+    Default: aws3tier
+  Environment:
+    Type: String
+    Default: dev
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+  SgId:
+    Type: AWS::EC2::SecurityGroup::Id
+
+Resources:
+  TestBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AppName}-${Environment}-test-minimal-12345"
