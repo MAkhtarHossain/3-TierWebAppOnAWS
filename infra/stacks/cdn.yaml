@@ -34,8 +34,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-spa"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── CloudFront Origin Access Control ─────────────────────────────────────────
   # OAC replaces the legacy Origin Access Identity (OAI). It signs requests
@@ -163,8 +167,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-cdn"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── S3 Bucket Policy ──────────────────────────────────────────────────────────
   # Grants CloudFront OAC permission to call s3:GetObject on all objects in the

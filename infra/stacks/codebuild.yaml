@@ -69,6 +69,15 @@ Resources:
                 Resource:
                   - !Sub "arn:aws:s3:::${SourceBucket}"
                   - !Sub "arn:aws:s3:::${SourceBucket}/*"
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-codebuild-role"
+        - Key: Project
+          Value: !Ref AppName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   CodeBuildProject:
     Type: AWS::CodeBuild::Project
@@ -95,6 +104,15 @@ Resources:
         Location: !Sub "${SourceBucket}/${SourceKey}"
         BuildSpec: buildspec.yml
       TimeoutInMinutes: 30
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-build"
+        - Key: Project
+          Value: !Ref AppName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
 Outputs:
   CodeBuildProjectName:

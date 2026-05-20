@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TITLE -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="title" value="AWS 3-Tier Web Application Architecture" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=20;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="400" y="20" width="800" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- INTERNET -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="internet" value="Internet" style="shape=cloud;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="710" y="80" width="160" height="80" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- BROWSER / USER -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="browser" value="Browser / User" style="shape=mxgraph.cisco.computers_and_peripherals.pc;html=1;pointerEvents=1;dashed=0;fillColor=#036897;strokeColor=#ffffff;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;fontColor=#ffffff;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="750" y="185" width="60" height="50" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- CLOUDFRONT -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="cf_bg" value="Amazon CloudFront&#xa;d1nlhk5yfcl0i9.cloudfront.net" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;fontSize=12;fontStyle=1;verticalAlign=top;arcSize=5;" vertex="1" parent="1">
+      <mxGeometry x="520" y="290" width="540" height="140" as="geometry" />
+    </mxCell>
+    <mxCell id="cf_icon" value="CloudFront" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudfront;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#8C4FFF;strokeColor=none;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="540" y="310" width="50" height="50" as="geometry" />
+    </mxCell>
+    <mxCell id="cf_rule1" value="/api/* → ALB" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="610" y="305" width="180" height="20" as="geometry" />
+    </mxCell>
+    <mxCell id="cf_rule2" value="/* (static) → S3 SPA (OAC)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="610" y="325" width="200" height="20" as="geometry" />
+    </mxCell>
+    <mxCell id="cf_rule3" value="404 → /index.html : 200 (React Router)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="610" y="345" width="240" height="20" as="geometry" />
+    </mxCell>
+    <mxCell id="cf_rule4" value="HTTPS redirect enforced" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="610" y="365" width="200" height="20" as="geometry" />
+    </mxCell>
+    <mxCell id="cf_rule5" value="PriceClass_100 (US/CA/EU)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="610" y="385" width="200" height="20" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- S3 SPA BUCKET -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="s3_spa_bg" value="S3: aws3tier-dev-spa&#xa;React 18 + TypeScript SPA&#xa;Private bucket (OAC only)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="200" y="290" width="200" height="90" as="geometry" />
+    </mxCell>
+    <mxCell id="s3_spa_icon" value="S3" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#7AA116;strokeColor=none;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="210" y="310" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- VPC OUTER BOUNDARY -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="vpc_bg" value="VPC: 10.0.0.0/16 (us-east-1)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f9f9f9;strokeColor=#23A0D8;fontColor=#23A0D8;fontSize=13;fontStyle=1;verticalAlign=top;arcSize=3;dashed=1;strokeWidth=2;" vertex="1" parent="1">
+      <mxGeometry x="100" y="490" width="1380" height="580" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- PUBLIC SUBNETS -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="pub_subnets_bg" value="Public Subnets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;verticalAlign=top;arcSize=4;" vertex="1" parent="1">
+      <mxGeometry x="120" y="530" width="1340" height="170" as="geometry" />
+    </mxCell>
+    <mxCell id="pub_az1_label" value="AZ1: 10.0.1.0/24" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="140" y="548" width="150" height="20" as="geometry" />
+    </mxCell>
+    <mxCell id="pub_az2_label" value="AZ2: 10.0.2.0/24" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="870" y="548" width="150" height="20" as="geometry" />
+    </mxCell>
+
+    <!-- IGW -->
+    <mxCell id="igw" value="Internet Gateway" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.internet_gateway;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#8C4FFF;strokeColor=none;fontSize=10;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="1">
+      <mxGeometry x="730" y="555" width="50" height="50" as="geometry" />
+    </mxCell>
+
+    <!-- ALB -->
+    <mxCell id="alb_bg" value="ALB: aws3tier-dev-alb&#xa;Internet-facing, HTTP :80&#xa;Spans AZ1 + AZ2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="430" y="555" width="220" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="alb_icon" value="ALB" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.application_load_balancer;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#8C4FFF;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="440" y="565" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- NAT GW -->
+    <mxCell id="nat_bg" value="NAT Gateway&#xa;+ Elastic IP" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="900" y="555" width="150" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="nat_icon" value="NAT GW" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.nat_gateway;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#8C4FFF;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="910" y="565" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- PRIVATE APP SUBNETS -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="app_subnets_bg" value="Private App Subnets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;verticalAlign=top;arcSize=4;" vertex="1" parent="1">
+      <mxGeometry x="120" y="720" width="1340" height="200" as="geometry" />
+    </mxCell>
+    <mxCell id="app_az1_label" value="AZ1: 10.0.11.0/24" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="140" y="738" width="160" height="20" as="geometry" />
+    </mxCell>
+    <mxCell id="app_az2_label" value="AZ2: 10.0.12.0/24" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="740" y="738" width="160" height="20" as="geometry" />
+    </mxCell>
+
+    <!-- ECS Task 1 (AZ1) -->
+    <mxCell id="ecs1_bg" value="ECS Fargate Task (AZ1)&#xa;Node.js 20 + Express&#xa;Port 8080 | 512 CPU / 1024 MB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="160" y="760" width="240" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="ecs1_icon" value="ECS" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ecs;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#ED7100;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="170" y="770" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- ECS Task 2 (AZ2) -->
+    <mxCell id="ecs2_bg" value="ECS Fargate Task (AZ2)&#xa;Node.js 20 + Express&#xa;Port 8080 | 512 CPU / 1024 MB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="700" y="760" width="240" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="ecs2_icon" value="ECS" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ecs;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#ED7100;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="710" y="770" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- VPC Endpoints box -->
+    <mxCell id="vpce_bg" value="VPC Interface Endpoints&#xa;• ECR API + DKR (image pull)&#xa;• Secrets Manager (RDS creds)&#xa;• CloudWatch Logs&#xa;• Rekognition (DetectFaces)&#xa;• S3 Gateway (free)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;verticalAlign=top;arcSize=6;" vertex="1" parent="1">
+      <mxGeometry x="1060" y="750" width="230" height="140" as="geometry" />
+    </mxCell>
+
+    <!-- ECR -->
+    <mxCell id="ecr_bg" value="ECR&#xa;aws3tier-api:latest" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="430" y="760" width="140" height="60" as="geometry" />
+    </mxCell>
+    <mxCell id="ecr_icon" value="ECR" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ecr;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#ED7100;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="440" y="768" width="36" height="36" as="geometry" />
+    </mxCell>
+
+    <!-- CW Logs -->
+    <mxCell id="cwlogs_bg" value="CloudWatch Logs&#xa;/ecs/aws3tier-dev-api&#xa;30-day retention" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="430" y="840" width="160" height="60" as="geometry" />
+    </mxCell>
+    <mxCell id="cwlogs_icon" value="CW Logs" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#E7157B;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="440" y="850" width="36" height="36" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- PRIVATE DATA SUBNETS -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="data_subnets_bg" value="Private Data Subnets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=12;fontStyle=1;verticalAlign=top;arcSize=4;" vertex="1" parent="1">
+      <mxGeometry x="120" y="940" width="1340" height="110" as="geometry" />
+    </mxCell>
+    <mxCell id="data_az1_label" value="AZ1: 10.0.21.0/24" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="140" y="958" width="160" height="20" as="geometry" />
+    </mxCell>
+    <mxCell id="data_az2_label" value="AZ2: 10.0.22.0/24 (Multi-AZ standby)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="700" y="958" width="260" height="20" as="geometry" />
+    </mxCell>
+
+    <!-- RDS -->
+    <mxCell id="rds_bg" value="RDS MySQL 8.0&#xa;aws3tier-dev-mysql&#xa;db.t3.micro | 20 GB gp2&#xa;DB: contacts | Encrypted&#xa;7-day backup | Port 3306" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="430" y="960" width="250" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="rds_icon" value="RDS" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.rds;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#C7131F;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="440" y="968" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- AWS MANAGED SERVICES (right side, outside VPC) -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="managed_bg" value="AWS Managed Services" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;fontSize=12;fontStyle=1;verticalAlign=top;arcSize=3;dashed=1;" vertex="1" parent="1">
+      <mxGeometry x="1230" y="290" width="370" height="780" as="geometry" />
+    </mxCell>
+
+    <!-- Cognito -->
+    <mxCell id="cognito_bg" value="Amazon Cognito&#xa;User Pool: us-east-1_stDTgvKmF&#xa;Email auth + JWT tokens&#xa;Signup / Signin / Verify" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#C7131F;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="1250" y="320" width="230" height="90" as="geometry" />
+    </mxCell>
+    <mxCell id="cognito_icon" value="Cognito" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cognito;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#BF0816;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="1260" y="330" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- S3 Images -->
+    <mxCell id="s3_img_bg" value="S3: aws3tier-dev-images&#xa;Portrait photos&#xa;SSE-S3 encrypted | Private" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#7AA116;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="1250" y="440" width="230" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="s3_img_icon" value="S3" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#7AA116;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="1260" y="450" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- Rekognition -->
+    <mxCell id="rekog_bg" value="Amazon Rekognition&#xa;DetectFaces API&#xa;Portrait validation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#01A88D;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="1250" y="550" width="230" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="rekog_icon" value="Rekognition" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.rekognition;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#01A88D;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="1260" y="560" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- Secrets Manager -->
+    <mxCell id="sm_bg" value="Secrets Manager&#xa;aws3tier-dev-rds-credentials&#xa;RDS username + password" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#DD344C;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="1250" y="660" width="230" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="sm_icon" value="Secrets Mgr" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.secrets_manager;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#DD344C;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="1260" y="668" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- CodeBuild -->
+    <mxCell id="cb_bg" value="AWS CodeBuild&#xa;aws3tier-dev-build&#xa;Docker build → ECR push" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#C7131F;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="1250" y="770" width="230" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="cb_icon" value="CodeBuild" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.codebuild;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#C7131F;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="1260" y="778" width="40" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- S3 Build Bucket -->
+    <mxCell id="s3_build_bg" value="S3: Build Bucket&#xa;source.zip upload" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#7AA116;fontSize=11;verticalAlign=top;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="1250" y="876" width="230" height="60" as="geometry" />
+    </mxCell>
+    <mxCell id="s3_build_icon" value="S3" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;labelBackgroundColor=#ffffff;sketch=0;fontStyle=0;fillColor=#7AA116;strokeColor=none;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="1260" y="884" width="36" height="36" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- CLOUDFORMATION STACKS LEGEND -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <mxCell id="cfn_legend_bg" value="CloudFormation Stacks (deploy order)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;verticalAlign=top;arcSize=4;" vertex="1" parent="1">
+      <mxGeometry x="100" y="1090" width="1130" height="50" as="geometry" />
+    </mxCell>
+    <mxCell id="cfn_stacks" value="1. network.yaml   →   VPC, Subnets, NAT GW, VPC Endpoints          2. security.yaml   →   Security Groups, IAM Roles          3. data.yaml   →   S3, Cognito, Secrets Manager          4. rds.yaml   →   RDS MySQL          5. app.yaml   →   ECS, ALB          6. cdn.yaml   →   CloudFront, SPA S3 Bucket" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="110" y="1107" width="1100" height="25" as="geometry" />
+    </mxCell>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- CONNECTIONS / ARROWS -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+
+    <!-- Browser → CloudFront (HTTPS) -->
+    <mxCell id="e_browser_cf" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;strokeColor=#6c8ebf;fontColor=#6c8ebf;fontStyle=1;fontSize=10;" edge="1" source="browser" target="cf_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Browser → Cognito (signup/signin) -->
+    <mxCell id="e_browser_cognito" value="Signup / Signin&#xa;(JWT)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#BF0816;fontColor=#BF0816;fontStyle=1;fontSize=9;dashed=1;" edge="1" source="browser" target="cognito_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- CloudFront → S3 SPA (OAC/SigV4) -->
+    <mxCell id="e_cf_spa" value="S3 GetObject&#xa;OAC / SigV4" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#7AA116;fontColor=#7AA116;fontStyle=1;fontSize=9;" edge="1" source="cf_bg" target="s3_spa_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- CloudFront → ALB (HTTP /api/*) -->
+    <mxCell id="e_cf_alb" value="/api/* HTTP :80" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#6c8ebf;fontColor=#6c8ebf;fontStyle=1;fontSize=10;" edge="1" source="cf_bg" target="alb_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ALB → ECS Task 1 -->
+    <mxCell id="e_alb_ecs1" value="HTTP :8080" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;fontColor=#82b366;fontStyle=1;fontSize=10;" edge="1" source="alb_bg" target="ecs1_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ALB → ECS Task 2 -->
+    <mxCell id="e_alb_ecs2" value="HTTP :8080" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;fontColor=#82b366;fontStyle=1;fontSize=10;" edge="1" source="alb_bg" target="ecs2_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ECS → RDS -->
+    <mxCell id="e_ecs_rds" value="MySQL :3306" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;fontColor=#d6b656;fontStyle=1;fontSize=10;" edge="1" source="ecs1_bg" target="rds_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ECS → S3 Images -->
+    <mxCell id="e_ecs_s3img" value="PutObject / GetObject&#xa;(via VPC Endpoint)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#7AA116;fontColor=#7AA116;fontStyle=1;fontSize=9;" edge="1" source="ecs1_bg" target="s3_img_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ECS → Rekognition -->
+    <mxCell id="e_ecs_rekog" value="DetectFaces&#xa;(via VPC Endpoint)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#01A88D;fontColor=#01A88D;fontStyle=1;fontSize=9;" edge="1" source="ecs1_bg" target="rekog_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ECS → Secrets Manager -->
+    <mxCell id="e_ecs_sm" value="GetSecretValue&#xa;(startup, via VPC Endpoint)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#DD344C;fontColor=#DD344C;fontStyle=1;fontSize=9;" edge="1" source="ecs1_bg" target="sm_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ECS → CW Logs -->
+    <mxCell id="e_ecs_cw" value="awslogs driver" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#E7157B;fontColor=#E7157B;fontStyle=1;fontSize=9;" edge="1" source="ecs1_bg" target="cwlogs_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ECS → VPC Endpoints -->
+    <mxCell id="e_ecs_vpce" value="HTTPS :443" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#9673a6;fontColor=#9673a6;fontStyle=1;fontSize=9;" edge="1" source="ecs1_bg" target="vpce_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- NAT → Internet (outbound) -->
+    <mxCell id="e_nat_inet" value="Outbound HTTPS" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6c8ebf;fontColor=#6c8ebf;fontStyle=1;fontSize=9;dashed=1;" edge="1" source="nat_bg" target="internet" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- CodeBuild → ECR -->
+    <mxCell id="e_cb_ecr" value="docker push" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#ED7100;fontColor=#ED7100;fontStyle=1;fontSize=9;" edge="1" source="cb_bg" target="ecr_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- S3 Build → CodeBuild -->
+    <mxCell id="e_s3build_cb" value="source.zip" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#7AA116;fontColor=#7AA116;fontStyle=1;fontSize=9;" edge="1" source="s3_build_bg" target="cb_bg" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+  </root>
+</mxGraphModel>

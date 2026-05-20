@@ -1,0 +1,12 @@
+[
+  {
+    "Value": "aws3tier",
+    "Rule": {
+      "Tags": {
+        "Key": "Project",
+        "Values": ["aws3tier"],
+        "MatchOptions": ["EQUALS"]
+      }
+    }
+  }
+]
