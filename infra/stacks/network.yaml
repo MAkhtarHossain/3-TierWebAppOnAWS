@@ -27,8 +27,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-vpc"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── Internet Gateway ─────────────────────────────────────────────────────────
   InternetGateway:
@@ -37,8 +41,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-igw"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   VPCGatewayAttachment:
     Type: AWS::EC2::VPCGatewayAttachment
@@ -57,10 +65,14 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-public-az1"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
         - Key: Tier
           Value: public
+        - Key: ManagedBy
+          Value: CloudFormation
 
   PublicSubnetAZ2:
     Type: AWS::EC2::Subnet
@@ -72,10 +84,14 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-public-az2"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
         - Key: Tier
           Value: public
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── Private App Subnets ──────────────────────────────────────────────────────
   PrivateAppSubnetAZ1:
@@ -88,10 +104,14 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-private-app-az1"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
         - Key: Tier
           Value: private-app
+        - Key: ManagedBy
+          Value: CloudFormation
 
   PrivateAppSubnetAZ2:
     Type: AWS::EC2::Subnet
@@ -103,10 +123,14 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-private-app-az2"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
         - Key: Tier
           Value: private-app
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── Private Data Subnets ─────────────────────────────────────────────────────
   PrivateDataSubnetAZ1:
@@ -119,10 +143,14 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-private-data-az1"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
         - Key: Tier
           Value: private-data
+        - Key: ManagedBy
+          Value: CloudFormation
 
   PrivateDataSubnetAZ2:
     Type: AWS::EC2::Subnet
@@ -134,10 +162,14 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-private-data-az2"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
         - Key: Tier
           Value: private-data
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── NAT Gateway (in Public Subnet AZ1) ──────────────────────────────────────
   NatGatewayEIP:
@@ -148,8 +180,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-nat-eip"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   NatGateway:
     Type: AWS::EC2::NatGateway
@@ -159,8 +195,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-nat-gw"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── Public Route Table ───────────────────────────────────────────────────────
   PublicRouteTable:
@@ -170,8 +210,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-public-rt"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   PublicDefaultRoute:
     Type: AWS::EC2::Route
@@ -201,8 +245,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-private-app-rt"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   PrivateAppDefaultRoute:
     Type: AWS::EC2::Route
@@ -231,8 +279,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-private-data-rt"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   PrivateDataDefaultRoute:
     Type: AWS::EC2::Route
@@ -252,6 +304,130 @@ Resources:
     Properties:
       SubnetId: !Ref PrivateDataSubnetAZ2
       RouteTableId: !Ref PrivateDataRouteTable
+
+  # ── VPC Endpoints ─────────────────────────────────────────────────────────────
+  # Keeps AWS API traffic inside the VPC backbone, eliminating NAT Gateway
+  # data-processing charges for S3, ECR, Secrets Manager, and CloudWatch Logs.
+  #
+  # S3 uses a Gateway endpoint (free). ECR, Secrets Manager, and Logs use
+  # Interface endpoints (hourly charge ~$7/mo each, but saves NAT GW data cost).
+
+  # ── Security Group for Interface Endpoints ────────────────────────────────────
+  # Allows HTTPS (443) inbound from the private app subnets only.
+  VpcEndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${AppName}-${Environment}-sg-vpce"
+      GroupDescription: Security group for VPC Interface Endpoints
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 10.0.11.0/24
+          Description: Allow HTTPS from private app subnet AZ1
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 10.0.12.0/24
+          Description: Allow HTTPS from private app subnet AZ2
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-sg-vpce"
+        - Key: Project
+          Value: !Ref AppName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  # ── S3 Gateway Endpoint (free) ────────────────────────────────────────────────
+  # Routes s3:GetObject / s3:PutObject calls from ECS directly to S3 without
+  # leaving the AWS network. Associated with both private route tables.
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      VpcEndpointType: Gateway
+      RouteTableIds:
+        - !Ref PrivateAppRouteTable
+        - !Ref PrivateDataRouteTable
+
+  # ── ECR API Interface Endpoint ────────────────────────────────────────────────
+  # Used by ECS agent to call ECR control plane (DescribeImages, GetAuthToken).
+  EcrApiEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.ecr.api"
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !Ref PrivateAppSubnetAZ1
+        - !Ref PrivateAppSubnetAZ2
+      SecurityGroupIds:
+        - !Ref VpcEndpointSecurityGroup
+
+  # ── ECR DKR Interface Endpoint ────────────────────────────────────────────────
+  # Used by ECS agent to pull Docker image layers from ECR.
+  EcrDkrEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.ecr.dkr"
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !Ref PrivateAppSubnetAZ1
+        - !Ref PrivateAppSubnetAZ2
+      SecurityGroupIds:
+        - !Ref VpcEndpointSecurityGroup
+
+  # ── Secrets Manager Interface Endpoint ───────────────────────────────────────
+  # Used by ECS tasks to retrieve RDS credentials at startup.
+  SecretsManagerEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.secretsmanager"
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !Ref PrivateAppSubnetAZ1
+        - !Ref PrivateAppSubnetAZ2
+      SecurityGroupIds:
+        - !Ref VpcEndpointSecurityGroup
+
+  # ── CloudWatch Logs Interface Endpoint ───────────────────────────────────────
+  # Used by the awslogs driver in ECS tasks to ship container logs.
+  CloudWatchLogsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.logs"
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !Ref PrivateAppSubnetAZ1
+        - !Ref PrivateAppSubnetAZ2
+      SecurityGroupIds:
+        - !Ref VpcEndpointSecurityGroup
+
+  # ── Rekognition Interface Endpoint ───────────────────────────────────────────
+  # Used by ECS tasks to call rekognition:DetectFaces for portrait validation.
+  RekognitionEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.rekognition"
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !Ref PrivateAppSubnetAZ1
+        - !Ref PrivateAppSubnetAZ2
+      SecurityGroupIds:
+        - !Ref VpcEndpointSecurityGroup
 
 Outputs:
 
@@ -302,3 +478,9 @@ Outputs:
     Value: !Ref NatGateway
     Export:
       Name: !Sub "${AppName}-${Environment}-NatGatewayId"
+
+  VpcEndpointSecurityGroupId:
+    Description: Security Group ID for VPC Interface Endpoints
+    Value: !Ref VpcEndpointSecurityGroup
+    Export:
+      Name: !Sub "${AppName}-${Environment}-VpcEndpointSecurityGroupId"

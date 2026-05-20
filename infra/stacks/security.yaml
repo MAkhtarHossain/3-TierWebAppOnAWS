@@ -43,8 +43,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-sg-alb"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── Security Group: ECS ──────────────────────────────────────────────────────
   # Accepts inbound on port 8080 from the ALB security group.
@@ -65,8 +69,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-sg-ecs"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── Security Group: RDS ──────────────────────────────────────────────────────
   # Accepts inbound MySQL traffic on port 3306 from ECS tasks only.
@@ -86,8 +94,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-sg-rds"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── Egress: ALB → ECS (port 8080) ───────────────────────────────────────────
   # Defined separately to avoid circular dependency between AlbSecurityGroup
@@ -123,6 +135,20 @@ Resources:
       ToPort: 443
       CidrIp: 0.0.0.0/0
       Description: Allow outbound HTTPS from ECS for AWS API calls (S3, Rekognition, Secrets Manager, etc.)
+
+  # ── Egress: ECS → VPC Endpoints (port 443) ───────────────────────────────────
+  # Explicit egress rule to the VPC endpoint security group so ECS tasks can
+  # reach the Interface endpoints for ECR, Secrets Manager, Logs, Rekognition.
+  EcsToVpcEndpointEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref EcsSecurityGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      DestinationSecurityGroupId: !ImportValue
+        Fn::Sub: "${AppName}-${Environment}-VpcEndpointSecurityGroupId"
+      Description: Allow outbound HTTPS from ECS to VPC Interface Endpoints
 
   # ── IAM Role: ECS Task Role ──────────────────────────────────────────────────
   # Grants the running application code permissions to call AWS services.
@@ -165,8 +191,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-ecs-task-role"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── IAM Role: ECS Task Execution Role ───────────────────────────────────────
   # Used by the ECS agent to pull container images and publish logs to CloudWatch.
@@ -196,8 +226,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-ecs-task-execution-role"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
 Outputs:
 

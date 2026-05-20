@@ -48,8 +48,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-images"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── Cognito User Pool ─────────────────────────────────────────────────────────
   # Handles visitor authentication. Email is the username attribute.
@@ -83,6 +87,11 @@ Resources:
           AttributeDataType: String
           Required: true
           Mutable: true
+      UserPoolTags:
+        Name: !Sub "${AppName}-${Environment}-user-pool"
+        Project: !Ref AppName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
 
   # ── Cognito User Pool Client ──────────────────────────────────────────────────
   # SPA client — no client secret (public client). Supports password auth,
@@ -116,8 +125,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-rds-credentials"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── RDS DB Subnet Group ───────────────────────────────────────────────────────
   # Places the RDS instance in the private data subnets across both AZs,
@@ -130,6 +143,15 @@ Resources:
       SubnetIds:
         - !Ref PrivateDataSubnetAZ1Id
         - !Ref PrivateDataSubnetAZ2Id
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-data-subnet-group"
+        - Key: Project
+          Value: !Ref AppName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── RDS SQL Server SE Instance ────────────────────────────────────────────────
   # Deployed separately after S3/Cognito are confirmed working.

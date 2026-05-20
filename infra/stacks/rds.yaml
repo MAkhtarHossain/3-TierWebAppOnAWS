@@ -22,6 +22,15 @@ Resources:
           Fn::Sub: "${AppName}-${Environment}-PrivateDataSubnetAZ1Id"
         - !ImportValue
           Fn::Sub: "${AppName}-${Environment}-PrivateDataSubnetAZ2Id"
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-rds-subnet-group"
+        - Key: Project
+          Value: !Ref AppName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   RdsInstance:
     Type: AWS::RDS::DBInstance
@@ -47,6 +56,15 @@ Resources:
       AutoMinorVersionUpgrade: true
       BackupRetentionPeriod: 7
       Port: 3306
+      Tags:
+        - Key: Name
+          Value: !Sub "${AppName}-${Environment}-mysql"
+        - Key: Project
+          Value: !Ref AppName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
 Outputs:
   RdsEndpoint:

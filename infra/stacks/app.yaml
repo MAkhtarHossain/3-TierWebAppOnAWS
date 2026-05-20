@@ -34,8 +34,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-ecs-logs"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── ECS Cluster ──────────────────────────────────────────────────────────────
   EcsCluster:
@@ -45,8 +49,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-cluster"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── ECS Task Definition ──────────────────────────────────────────────────────
   # Fargate task running the Node.js API container on port 8080.
@@ -98,8 +106,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-api"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── ALB Target Group ─────────────────────────────────────────────────────────
   # Routes HTTP traffic to ECS tasks on port 8080.
@@ -123,8 +135,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-tg"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── Application Load Balancer ─────────────────────────────────────────────────
   # Internet-facing ALB in the public subnets. Accepts HTTP on port 80 and
@@ -146,8 +162,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-alb"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
   # ── ALB HTTP Listener (port 80) ───────────────────────────────────────────────
   # Forwards all HTTP traffic to the ECS target group.
@@ -192,8 +212,12 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub "${AppName}-${Environment}-api-service"
+        - Key: Project
+          Value: !Ref AppName
         - Key: Environment
           Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
 Outputs:
 
